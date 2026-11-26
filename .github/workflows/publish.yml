@@ -36,9 +36,9 @@ jobs:
         working-directory: onejs-react
 
     steps:
-      # Same two-checkout layout as ci.yml: onejs-react depends on unity-types
-      # through a "file:../" specifier, so a lone checkout fails npm ci before
-      # any gate runs.
+      # Same checkout layout as ci.yml: onejs-react depends on unity-types and
+      # onejs-elements through "file:../" specifiers, so a lone checkout fails
+      # npm ci before any gate runs.
       - uses: actions/checkout@v4
         with:
           path: onejs-react
@@ -48,6 +48,12 @@ jobs:
           repository: Singtaa/unity-types
           ref: main
           path: unity-types
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Singtaa/onejs-elements
+          ref: main
+          path: onejs-elements
 
       - uses: actions/setup-node@v4
         with:

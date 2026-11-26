@@ -30,7 +30,7 @@ jobs:
 
     steps:
       # Checked out into a named folder so the siblings below sit beside it.
-      # onejs-react depends on them through "file:../" specifiers, which is the layout
+      # onejs-react depends on them (unity-types, onejs-elements) through "file:../" specifiers, which is the layout
       # the packages are developed in inside the container repo; a lone checkout
       # resolves none of them and fails before any test runs.
       - uses: actions/checkout@v4
@@ -42,6 +42,12 @@ jobs:
           repository: Singtaa/unity-types
           ref: main
           path: unity-types
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Singtaa/onejs-elements
+          ref: main
+          path: onejs-elements
 
       - uses: actions/setup-node@v4
         with:
