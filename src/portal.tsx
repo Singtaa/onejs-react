@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react"
 import { createPortal } from "./renderer"
-import { getPortalLayer } from "./host-config"
+import { getPortalLayer } from "onejs-elements/host-config"
 import type { RenderContainer } from "./types"
 
 export interface PortalProps {

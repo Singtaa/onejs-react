@@ -9,7 +9,7 @@ import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { render } from '../renderer';
 import { ListView, TreeView } from '../components';
-import { flattenTree } from '../treeview';
+import { flattenTree } from 'onejs-elements/treeview';
 import { MockListView, MockTreeView, createMockContainer, flushMicrotasks } from './mocks';
 
 describe('flattenTree', () => {

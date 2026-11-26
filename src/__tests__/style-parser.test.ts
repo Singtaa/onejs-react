@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest"
-import { parseLength, parseColor, parseStyleValue } from "../style-parser"
+import { parseLength, parseColor, parseStyleValue } from "onejs-elements/style-parser"
 import { MockColor, MockStyleKeyword } from "./mocks"
 
 type PlainPixels = { value: number; unit: number }

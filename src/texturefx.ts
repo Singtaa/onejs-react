@@ -21,7 +21,7 @@
  * no textures and scrolling never repeats.
  */
 
-import { toRGBA, type ColorInput, type RGBA } from "./color";
+import { toRGBA, type ColorInput, type RGBA } from "onejs-elements/color";
 
 /** Order matters: these indices are the shader's `src` and `blend` encodings. */
 const SRC = { noise: 0, shape: 1, constant: 2, sdf: 3 } as const;

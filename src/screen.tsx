@@ -8,7 +8,7 @@
  */
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
-import { escapeClassName } from "./class-names"
+import { escapeClassName } from "onejs-elements/class-names"
 
 // Globals from QuickJS environment
 declare const __root: {

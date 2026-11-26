@@ -5,7 +5,8 @@
  * with the flag gone.
  */
 import { describe, it, expect, vi } from "vitest";
-import type { Instance } from "../host-config";
+import type { Instance } from "onejs-elements/host-config";
+import type { OurHostConfig } from "../renderer";
 
 describe("style removal on an older runtime", () => {
     it("clears a removed key through element.style, not as null to StyleBridge", async () => {
@@ -14,7 +15,7 @@ describe("style removal on an older runtime", () => {
         delete bridge.ClearsNull;
         vi.resetModules();
         try {
-            const { hostConfig } = await import("../host-config");
+            const hostConfig = (await import("onejs-elements/host-config")).hostConfig as unknown as OurHostConfig;
             const before = { style: { width: 100, height: 50 } };
             const instance: Instance = hostConfig.createInstance("ojs-view", before as any, {} as any, null as any, null);
             const apply = vi.spyOn(bridge, "ApplyStyles");

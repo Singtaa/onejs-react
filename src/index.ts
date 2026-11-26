@@ -18,7 +18,7 @@ export {
 } from './components';
 
 // Custom Element Registration
-export { registerElement } from './host-config';
+export { registerElement } from 'onejs-elements/host-config';
 
 // Renderer
 export { render, unmount, unmountAll, createPortal, flushSync, batchedUpdates, getDebugInfo } from './renderer';
@@ -56,8 +56,8 @@ export type { PathSink } from './transform';
 export { Painter, drawing, useDrawing, batchedVisualContent, useBatchedVectorContent } from './painter';
 
 // Colours
-export { toRGBA, NAMED_COLORS } from './color';
-export type { ColorInput, RGBA } from './color';
+export { toRGBA, NAMED_COLORS } from 'onejs-elements/color';
+export type { ColorInput, RGBA } from 'onejs-elements/color';
 
 // Frames
 export { useFrame, setFrameClock } from './frame';
@@ -87,9 +87,9 @@ export { TextureFXBuilder, buildTextureFX, MAX_TEXTUREFX_LAYERS } from './textur
 export type { TextureFXBuild, LayerHandle, TextureFXNoise, TextureFXBlend, TextureFXStop, TextureFXStops, NoiseOptions, ShapeOptions, BlendMode, ShapeKind, SDFKind, SDFParams, SDFCommonOptions } from './texturefx';
 export type { ShaderEffectProps, ShaderProgramProps, CompiledProgram, EncodedProgram } from './types';
 export { usePass, createPass, Pass, DrawnPass } from './pass';
-export { LENT_TEXTURE, isLentTexture } from './shader-props';
-export { PASS_THROUGH_CLASS } from './class-names';
-export type { LentTexture } from './shader-props';
+export { LENT_TEXTURE, isLentTexture } from 'onejs-elements/shader-props';
+export { PASS_THROUGH_CLASS } from 'onejs-elements/class-names';
+export type { LentTexture } from 'onejs-elements/shader-props';
 export type { PassOptions } from './pass';
 
 // Sync Hooks & C# Interop Utilities

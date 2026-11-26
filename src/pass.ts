@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
-import { Pass, applyShaderFxProps, releaseLentTextures, reportNoPasses } from "./shader-props"
+import { Pass, applyShaderFxProps, releaseLentTextures, reportNoPasses } from "onejs-elements/shader-props"
 import type { CompiledProgram } from "./types"
 
 export { Pass }

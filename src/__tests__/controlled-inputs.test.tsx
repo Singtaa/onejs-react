@@ -11,7 +11,7 @@
 import { describe, it, expect, vi } from "vitest"
 import React, { useState } from "react"
 import { render, unmount } from "../renderer"
-import { registerElement } from "../host-config"
+import { registerElement } from "onejs-elements/host-config"
 import { TextField, Toggle, Slider, View, createComponent } from "../components"
 import type { BaseProps } from "../types"
 import { createMockContainer, flushMicrotasks, getEventAPI, MockVisualElement } from "./mocks"

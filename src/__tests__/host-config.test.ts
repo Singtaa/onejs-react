@@ -11,7 +11,10 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { hostConfig, type Instance } from "../host-config";
+// The element operations, seen as the reconciler sees them (renderer.ts).
+import { hostConfig as elementOps, type Instance } from "onejs-elements/host-config";
+import type { OurHostConfig } from "../renderer";
+const hostConfig = elementOps as unknown as OurHostConfig;
 import { MockVisualElement, MockLength, MockColor, MockShaderEffectElement, getEventAPI } from "./mocks";
 import type { BaseProps, ViewStyle } from "../types";
 

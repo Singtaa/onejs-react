@@ -3,7 +3,7 @@ import React from "react"
 import { render, unmount } from "../renderer"
 import { ShaderProgram, View } from "../components"
 import { usePass } from "../pass"
-import { LENT_TEXTURE, type LentTexture } from "../shader-props"
+import { LENT_TEXTURE, type LentTexture } from "onejs-elements/shader-props"
 import { MockShaderPass, MockShaderEffectElement, createMockContainer, flushMicrotasks } from "./mocks"
 import type { CompiledProgram } from "../types"
 

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { render } from '../renderer';
 import { View } from '../components';
-import { PASS_THROUGH_CLASS } from '../class-names';
+import { PASS_THROUGH_CLASS } from 'onejs-elements/class-names';
 import { MockVisualElement, createMockContainer, flushMicrotasks } from './mocks';
 
 /**

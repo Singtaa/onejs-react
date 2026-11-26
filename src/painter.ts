@@ -30,7 +30,7 @@ import { useRef, useEffect, type DependencyList, type RefObject } from "react"
 import type { VisualElement, MeshGenerationContext, GenerateVisualContentCallback } from "./types"
 import { useAttachToRef } from "./attach"
 import { subscribeFrame } from "./frame"
-import { toRGBA, type ColorInput } from "./color"
+import { toRGBA, type ColorInput } from "onejs-elements/color"
 
 declare const CS: {
     OneJS: {

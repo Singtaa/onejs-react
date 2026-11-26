@@ -3,7 +3,7 @@
  * `style` to a particle curve, a Painter or a shader means the same thing.
  */
 import { describe, it, expect } from "vitest"
-import { toRGBA } from "../color"
+import { toRGBA } from "onejs-elements/color"
 import { paintColor } from "../painter"
 import { toWire } from "../particles"
 

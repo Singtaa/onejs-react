@@ -35,7 +35,7 @@
 import { useEffect, useRef, type DependencyList, type RefObject } from "react"
 import type { VisualElement } from "./types"
 import { useAttachToRef } from "./attach"
-import { toRGBA, type ColorInput } from "./color"
+import { toRGBA, type ColorInput } from "onejs-elements/color"
 
 // CS interop surface
 

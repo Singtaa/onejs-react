@@ -15,25 +15,24 @@ npm adds the peers `react` and `unity-types`. A OneJS project already has this p
 | File | Purpose |
 |------|---------|
 | `src/index.ts` | Package exports (the only entry point) |
-| `src/host-config.ts` | React reconciler implementation (createInstance, commitUpdate, etc.), event prop table, `registerElement` |
+| `src/renderer.ts` (top) | The reconciler, made from onejs-elements' element operations, typed as React's `HostConfig` |
 | `src/renderer.ts` | `render`, `unmount`, `unmountAll`, `createPortal`, `flushSync`, `batchedUpdates`, `getDebugInfo` |
 | `src/components.tsx` | Component wrappers (View, Text, ... FrostedGlass, ShaderEffect, TextureFX, Flame), `createComponent`, `clearImageCache` |
 | `src/image-cache.ts` | `<Image src>` loading and its texture cache (`clearImageCache`, and the teardown release) |
 | `src/keep-state.ts` | Component state across a hot reload: the capture JSRunner asks for, and the first render that starts from it |
 | `src/portal.tsx` | `<Portal>` and the shared overlay layer |
 | `src/error-boundary.tsx` | `ErrorBoundary`, `formatError` |
-| `src/class-names.ts` | `escapeClassName`: a Tailwind class name as USS can hold it (`2xl:p-4` is `_2xl_c_p-4`), matching onejs-unity's generator |
 | `src/screen.tsx` | Responsive design: ScreenProvider, useBreakpoint, useScreenSize, useResponsive, useMediaQuery |
 | `src/hooks.ts` | C# sync hooks (`useFrameSync`, `useFrameSyncWith`, `useThrottledSync`, `useEventSync`) and `toArray` |
-| `src/style-parser.ts` | Converts style values (`"100px"`, `"#ff0000"`, enums) to the plain data `StyleBridge` reads |
 | `src/vector.ts` | `Transform2D` and `useVectorContent` for `Painter2D` drawing |
 | `src/painter.ts` | Batched drawing: `Painter`, `batchedVisualContent`, `useBatchedVectorContent` |
-| `src/shader-props.ts` | The shader elements' props (program, uniforms, textures, resolution, `pixelated`, `pixelRatio`), shared by the elements and by passes; lent textures, borrowed while read and given back by each reader that stops |
 | `src/pass.ts` | `usePass` and `Pass`: a program drawn into a texture every frame for another program to read |
 | `src/particles.ts` | 2D particle control plane: `useParticles`, `createParticles`, wire schema (`toWire`) |
 | `src/texturefx.ts` | `TextureFX` layer builder (noise, shapes, SDFs, blends) |
-| `src/rows.tsx`, `src/treeview.ts` | `renderItem` row portals for ListView/TreeView; TreeView data flattening |
-| `src/types.ts` | TypeScript type definitions (props, event data, element refs, vector drawing) |
+| `src/rows.tsx` | `renderItem` row portals for ListView/TreeView |
+| `src/types.ts` | Component props (`BaseProps` is onejs-elements' `ElementProps` plus `key` and `children`); re-exports the element types, event data and drawing aliases from onejs-elements |
+
+Creating elements, applying props, styles, classes and events, and the element types live in [onejs-elements](https://github.com/Singtaa/onejs-elements), which onejs-svelte shares: `host-config.ts`, `style-parser.ts`, `shader-props.ts`, `class-names.ts`, `treeview.ts`, `color.ts`. The public API is unchanged: everything exported before is exported from here still.
 
 ## Components
 
@@ -226,7 +225,7 @@ Test suite uses Vitest with mocked Unity CS globals. Tests are in `src/__tests__
 
 | File | Coverage |
 |------|----------|
-| `host-config.test.ts` | Instance creation, style/className management, events, children |
+| `host-config.test.ts` | onejs-elements' element operations through the reconciler's type: instance creation, style/className management, events, children |
 | `renderer.test.tsx` | Integration tests: render(), unmount(), createPortal(), React state, effects |
 | `components.test.tsx` | Component wrappers, prop passing, event mapping |
 | `pass-through.test.tsx` | `passThrough` adding its class beside a className, through className changes, and taken away with the prop |
@@ -243,7 +242,7 @@ Test suite uses Vitest with mocked Unity CS globals. Tests are in `src/__tests__
 | `painter.test.ts` | Batched Painter command buffer (JS side only; the C# contract guard is `PainterOpcodeContractTests` in the container) |
 | `particles.test.ts` | Particle wire schema and handle |
 | `texturefx.test.ts` | TextureFX uniform packing |
-| `mocks.ts` | Mock implementations of Unity UI Toolkit classes |
+| `mocks.ts` | Re-exports `onejs-elements/testing`, the mock UI Toolkit classes |
 | `pre-setup.ts`, `setup.ts` | Globals defined before imports (`CS`, `useExtensions`), then the test setup for CS, __eventAPI |
 
 ## Vector Drawing

@@ -35,11 +35,11 @@ import type {
 
 import { TextureFXBuilder, buildTextureFX, type TextureFXBuild } from './texturefx';
 import { useRowPortals } from './rows';
-import { parseColor } from './style-parser';
+import { parseColor } from 'onejs-elements/style-parser';
 import { loadImageAsset, loadImageAssetAsync, resolveAssetPath, isUrlPath } from './image-cache';
 
 export { clearImageCache, setImageBase } from './image-cache';
-import type { ColorInput } from './color';
+import type { ColorInput } from 'onejs-elements/color';
 
 declare const CS: any
 // Props with ref support for intrinsic elements

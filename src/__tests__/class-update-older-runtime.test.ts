@@ -5,7 +5,8 @@
  * gone.
  */
 import { describe, it, expect, vi } from "vitest"
-import type { Instance } from "../host-config"
+import type { Instance } from "onejs-elements/host-config"
+import type { OurHostConfig } from "../renderer"
 
 describe("className update on an older runtime", () => {
     it("adds and removes each class on the element, not through UpdateClasses", async () => {
@@ -14,7 +15,7 @@ describe("className update on an older runtime", () => {
         delete bridge.UpdatesClasses
         vi.resetModules()
         try {
-            const { hostConfig } = await import("../host-config")
+            const hostConfig = (await import("onejs-elements/host-config")).hostConfig as unknown as OurHostConfig
             const before = { className: "a b" }
             const instance: Instance = hostConfig.createInstance("ojs-view", before as any, {} as any, null as any, null)
             const update = vi.spyOn(bridge, "UpdateClasses")
