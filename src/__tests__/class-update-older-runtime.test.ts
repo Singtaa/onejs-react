@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from "vitest"
 import type { Instance } from "onejs-elements/host-config"
-import type { OurHostConfig } from "../renderer"
+import type { OurHostConfig } from "../our-host-config"
 
 describe("className update on an older runtime", () => {
     it("adds and removes each class on the element, not through UpdateClasses", async () => {

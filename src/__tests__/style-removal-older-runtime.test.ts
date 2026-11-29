@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import type { Instance } from "onejs-elements/host-config";
-import type { OurHostConfig } from "../renderer";
+import type { OurHostConfig } from "../our-host-config";
 
 describe("style removal on an older runtime", () => {
     it("clears a removed key through element.style, not as null to StyleBridge", async () => {

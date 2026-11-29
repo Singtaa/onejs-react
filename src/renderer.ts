@@ -1,35 +1,14 @@
 import Reconciler from 'react-reconciler';
 import { version as reactVersion, type ReactNode, type ReactPortal } from 'react';
-import type { HostConfig } from 'react-reconciler';
-import { hostConfig, setSyncRunner, type Container, type Instance, type TextInstance, type ChildSet } from 'onejs-elements/host-config';
-import type { BaseProps, RenderContainer, VisualElement } from './types';
+import { hostConfig, setSyncRunner, type Container } from 'onejs-elements/host-config';
+import type { RenderContainer } from './types';
+import type { OurHostConfig } from './our-host-config';
 import { releaseImageCache } from './image-cache';
 import { captureState, takeSavedRoot, canRestore, withRestoredHooks, checkRestore, without, noteCheck, noteFallback, takeReport, type SavedRoot } from './keep-state';
 
 declare const console: { log: (...args: unknown[]) => void; error: (...args: unknown[]) => void };
 
-// Create the reconciler
-// NOTE: We use a type assertion because @types/react-reconciler (0.28.x) is outdated
-// and doesn't match react-reconciler 0.31.x (React 19). The HostConfig interface
-// has changed significantly: notably commitUpdate no longer receives updatePayload.
-// Once @types/react-reconciler is updated for React 19, we can use proper typing.
-// Also what the tests call the element operations through.
-export type OurHostConfig = HostConfig<
-    string,           // Type
-    BaseProps,        // Props
-    Container,        // Container
-    Instance,         // Instance
-    TextInstance,     // TextInstance
-    never,            // SuspenseInstance
-    never,            // HydratableInstance
-    VisualElement & { pickingMode?: number }, // PublicInstance - refs point to the actual UI Toolkit element
-    {},               // HostContext
-    true,             // UpdatePayload (true = needs update)
-    ChildSet,         // ChildSet
-    number,           // TimeoutHandle
-    number            // NoTimeout
->;
-
+// Create the reconciler, through the element operations typed as React 19's host config (our-host-config.ts).
 const reconciler = Reconciler(hostConfig as unknown as OurHostConfig);
 
 // Inject into dev tools with full configuration
