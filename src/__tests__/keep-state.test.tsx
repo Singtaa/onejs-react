@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import React, * as R from 'react';
-import { render, unmountAll, getRoot } from '../renderer';
+import { capturePreviewState, flushSync, restorePreviewState, render, unmountAll, getRoot } from '../renderer';
 import { HOOK_SLOTS, resetKeepState } from '../keep-state';
 import { createMockContainer, flushMicrotasks, MockVisualElement } from './mocks';
 
@@ -56,6 +56,59 @@ function texts(el: MockVisualElement): string[] {
 
 /** A setter the test can call from outside, standing in for a click. */
 const setters: Record<string, (v: any) => void> = {};
+
+describe('web preview swaps in the same renderer', () => {
+    function counter(prefix: string) {
+        return function Counter() {
+            const [state, setState] = R.useState(0);
+            const [reducer, dispatch] = R.useReducer((_previous: number, next: number) => next, 0);
+            const ref = R.useRef({ count: 0 });
+            setters.state = setState;
+            setters.reducer = dispatch;
+            setters.ref = (count: number) => { ref.current.count = count; };
+            return <ojs-label text={`${prefix} ${state} ${reducer} ${ref.current.count}`} />;
+        };
+    }
+
+    it('keeps state, reducer and ref values over repeated synchronous swaps', async () => {
+        const First = counter('first');
+        await mount(<First />);
+        setters.ref(7);
+        setters.state(2);
+        setters.reducer(3);
+        await flushMicrotasks();
+        for (const prefix of ['second', 'third']) {
+            const snapshot = capturePreviewState();
+            unmountAll();
+            const Next = counter(prefix);
+            const container = createMockContainer();
+            expect(flushSync(() => restorePreviewState(snapshot, () => render(<Next />, container as any)))).toBe(true);
+            expect(texts(container)).toEqual([`${prefix} 2 3 7`]);
+        }
+        unmountAll();
+        const Fresh = counter('fresh');
+        expect(texts(await mount(<Fresh />))).toEqual(['fresh 0 0 0']);
+    });
+
+    it('rejects a partial restore when a root has a different hook signature', async () => {
+        const Before = counter('old');
+        await mount(<Before />);
+        setters.state(4);
+        await flushMicrotasks();
+        const snapshot = capturePreviewState();
+        unmountAll();
+
+        function Counter() {
+            const [state] = R.useState(0);
+            return <ojs-label text={`new ${state}`} />;
+        }
+        const attempted = createMockContainer();
+        expect(restorePreviewState(snapshot, () => render(<Counter />, attempted as any))).toBe(false);
+        unmountAll();
+        expect(texts(attempted)).toEqual([]);
+        expect(texts(await mount(<Counter />))).toEqual(['new 0']);
+    });
+});
 
 describe('the React internals keep-state reads', () => {
     it('React exposes the hooks dispatcher and, in development, the rendering fiber', async () => {

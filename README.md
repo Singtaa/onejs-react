@@ -34,6 +34,12 @@ npm adds the peers `react` and `unity-types`. A OneJS project already has this p
 
 Creating elements, applying props, styles, classes and events, and the element types live in [onejs-elements](https://github.com/Singtaa/onejs-elements), which onejs-svelte shares: `host-config.ts`, `style-parser.ts`, `shader-props.ts`, `class-names.ts`, `treeview.ts`, `color.ts`. The public API is unchanged: everything exported before is exported from here still.
 
+The web preview host uses the renderer's internal snapshot functions with a
+development React build. It captures before teardown and consumes the
+snapshot during the next mount, within the existing renderer. If the roots
+or hook signatures fail validation, the host disposes that attempt and
+mounts the new bundle from scratch.
+
 ## Components
 
 | Component | UI Toolkit Element | Description |

@@ -4,7 +4,7 @@ import { hostConfig, setSyncRunner, type Container } from 'onejs-elements/host-c
 import type { RenderContainer } from './types';
 import type { OurHostConfig } from './our-host-config';
 import { releaseImageCache } from './image-cache';
-import { captureState, takeSavedRoot, canRestore, withRestoredHooks, checkRestore, without, noteCheck, noteFallback, takeReport, type SavedRoot } from './keep-state';
+import { captureState, takeSavedRoot, readWebSnapshot, canRestore, withRestoredHooks, checkRestore, without, noteCheck, noteFallback, takeReport, type SavedRoot } from './keep-state';
 
 declare const console: { log: (...args: unknown[]) => void; error: (...args: unknown[]) => void };
 
@@ -87,6 +87,30 @@ function ensureTeardownHook(): void {
 // the root renders again from scratch, which logs as usual if it fails too.
 let keptStateErrors: unknown[] | null = null;
 
+let webRestore: { roots: SavedRoot[]; next: number; failed: boolean } | null = null;
+
+/** Keep the snapshot in the persistent renderer, outside the evaluated cart. */
+export function capturePreviewState(): string {
+  return captureState(roots.values());
+}
+
+/** Try the snapshot once. The host disposes the attempted cart on false. */
+export function restorePreviewState(snapshot: string, mount: () => void): boolean {
+  const saved = readWebSnapshot(snapshot);
+  if (saved.length === 0 || saved.every(root => Object.keys(root).length === 0)) {
+    mount();
+    return true;
+  }
+  const restore = { roots: saved, next: 0, failed: false };
+  webRestore = restore;
+  try {
+    mount();
+    return !restore.failed && restore.next === saved.length;
+  } finally {
+    webRestore = null;
+  }
+}
+
 function createRoot(container: RenderContainer): ReturnType<typeof reconciler.createContainer> {
   const root = createContainer(
     container as Container,
@@ -111,7 +135,7 @@ function createRoot(container: RenderContainer): ReturnType<typeof reconciler.cr
  * to have changed means rendering again without it, then from scratch if that does not
  * settle. Returns false when the caller should render from scratch.
  */
-function renderKeepingState(element: ReactNode, container: RenderContainer, saved: SavedRoot): boolean {
+function renderKeepingState(element: ReactNode, container: RenderContainer, saved: SavedRoot, strict = false): boolean {
   const r = reconciler as any;
   if (!canRestore() || typeof r.updateContainerSync !== 'function' || typeof r.flushSyncWork !== 'function') return false;
   let keep = saved;
@@ -131,11 +155,13 @@ function renderKeepingState(element: ReactNode, container: RenderContainer, save
     }
     if (errors.length > 0) {
       unmount(container);
+      if (strict) return false;
       const e = errors[0];
       noteFallback(`the first render with the kept state threw (${e instanceof Error ? e.message : String(e)})`);
       return false;
     }
     const check = checkRestore(root, saved, restored);
+    if (strict) return check.fresh.length === 0 && check.gone === 0;
     const changed = check.fresh.filter(f => f.why === 'its hooks changed' && f.path in keep).map(f => f.path);
     if (changed.length === 0) {
       noteCheck(check);
@@ -154,8 +180,17 @@ export function render(element: ReactNode, container: RenderContainer): void {
   let root = roots.get(container);
 
   if (!root) {
-    const saved = takeSavedRoot();
-    if (saved && renderKeepingState(element, container, saved)) return;
+    if (webRestore !== null) {
+      if (webRestore.failed) return;
+      const saved = webRestore.roots[webRestore.next++];
+      if (saved === undefined || Object.keys(saved).length > 0) {
+        webRestore.failed = saved === undefined || !renderKeepingState(element, container, saved, true);
+        return;
+      }
+    } else {
+      const saved = takeSavedRoot();
+      if (saved && renderKeepingState(element, container, saved)) return;
+    }
     root = createRoot(container);
   }
 

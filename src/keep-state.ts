@@ -249,21 +249,28 @@ export function captureState(fiberRoots: Iterable<any>): string {
 let pending: StateSnapshot | null | undefined;
 let rootsCreated = 0;
 
+function readSnapshot(raw: unknown): StateSnapshot | null {
+    if (typeof raw !== 'string' || !raw) return null;
+    try {
+        const parsed = JSON.parse(raw);
+        return parsed?.v === VERSION && Array.isArray(parsed.roots) ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+/** All compatible roots from a web swap. An opaque state value starts the cart fresh. */
+export function readWebSnapshot(raw: string): SavedRoot[] {
+    const roots = readSnapshot(raw)?.roots ?? [];
+    return roots.some(root => Object.values(root).some(entry => !('h' in entry))) ? [] : roots;
+}
+
 /** This context's saved state for the next root it creates, or null. */
 export function takeSavedRoot(): SavedRoot | null {
     const g = globalThis as any;
     if (pending === undefined) {
-        pending = null;
-        const raw = g.__onejsReloadSnapshot;
+        pending = readSnapshot(g.__onejsReloadSnapshot);
         delete g.__onejsReloadSnapshot;
-        if (typeof raw === 'string' && raw) {
-            try {
-                const parsed = JSON.parse(raw);
-                if (parsed && parsed.v === VERSION && Array.isArray(parsed.roots)) pending = parsed;
-            } catch {
-                pending = null;
-            }
-        }
     }
     const index = rootsCreated++;
     const saved = pending?.roots[index];
