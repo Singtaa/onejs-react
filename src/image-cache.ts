@@ -126,6 +126,17 @@ export function loadImageAsset(src: string): any | null {
     return result
 }
 
+/** The picture at `url`, on the GPU alone where the OneJS can: an Image draws it and nothing reads it back. */
+function drawnTexture(url: string): Promise<any> {
+    try {
+        return CS.OneJS.Network.LoadTextureFromUrl(url, false)
+    } catch (e) {
+        // A OneJS from before `readable` keeps every picture's pixels.
+        if (!String(e).includes("Method not found: OneJS.Network.LoadTextureFromUrl")) throw e
+        return CS.OneJS.Network.LoadTextureFromUrl(url)
+    }
+}
+
 export function loadImageAssetAsync(src: string, url: string): Promise<any> {
     const existing = _imagePending.get(src)
     if (existing) return existing
@@ -143,7 +154,7 @@ export function loadImageAssetAsync(src: string, url: string): Promise<any> {
                 const svgText = await res.text()
                 result = CS.OneJS.SVGUtils.LoadFromString(svgText)
             } else {
-                const tex = await CS.OneJS.Network.LoadTextureFromUrl(url)
+                const tex = await drawnTexture(url)
                 if (!tex) {
                     // Not "not found". A null here means the request failed OR
                     // the bytes arrived and would not decode, and this side

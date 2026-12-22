@@ -46,6 +46,41 @@ async function mountImages() {
     return container
 }
 
+describe("an <Image>'s download", () => {
+    it("asks for a texture that keeps no pixels in memory, and takes one that does from a OneJS before that", async () => {
+        const { UnityEngine, OneJS } = (globalThis as any).CS
+        UnityEngine.Application.isPlaying = true
+        const app = { ...UnityEngine.Application }
+        const load = OneJS.Network.LoadTextureFromUrl
+        UnityEngine.Application.isEditor = false
+        UnityEngine.Application.streamingAssetsPath = "https://cdn.example/sa"
+        mockUrlAssets.set("https://cdn.example/sa/onejs/assets/new.png", [0x89])
+        mockUrlAssets.set("https://cdn.example/sa/onejs/assets/old.png", [0x89])
+        try {
+            const asked = vi.fn(load)
+            OneJS.Network.LoadTextureFromUrl = asked
+            const container = createMockContainer()
+            render(<Image src="new.png" />, container as any)
+            await flushMicrotasks()
+            expect(asked.mock.calls).toEqual([["https://cdn.example/sa/onejs/assets/new.png", false]])
+            expect(imageOf(container, 0)).toBeInstanceOf(MockTexture2D)
+
+            OneJS.Network.LoadTextureFromUrl = (url: string, ...rest: unknown[]) => {
+                if (rest.length > 0) throw new Error("[QuickJS] Method not found: OneJS.Network.LoadTextureFromUrl")
+                return load(url)
+            }
+            const older = createMockContainer()
+            render(<Image src="old.png" />, older as any)
+            await flushMicrotasks()
+            expect(imageOf(older, 0)).toBeInstanceOf(MockTexture2D)
+        } finally {
+            OneJS.Network.LoadTextureFromUrl = load
+            Object.assign(UnityEngine.Application, app)
+            runTeardown()
+        }
+    })
+})
+
 describe("the <Image> cache on teardown", () => {
     it("destroys each cached asset once, in edit mode with DestroyImmediate, after the tree unmounts", async () => {
         ;(globalThis as any).CS.UnityEngine.Application.isPlaying = false

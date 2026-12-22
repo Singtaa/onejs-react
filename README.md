@@ -235,7 +235,7 @@ Test suite uses Vitest with mocked Unity CS globals. Tests are in `src/__tests__
 | `renderer.test.tsx` | Integration tests: render(), unmount(), createPortal(), React state, effects |
 | `components.test.tsx` | Component wrappers, prop passing, event mapping |
 | `pass-through.test.tsx` | `passThrough` adding its class beside a className, through className changes, and taken away with the prop |
-| `image-cache.test.tsx` | `<Image>` textures destroyed on teardown, after the tree unmounts |
+| `image-cache.test.tsx` | `<Image>` textures loaded onto the GPU alone, and destroyed on teardown, after the tree unmounts |
 | `keep-state.test.tsx` | State kept across a simulated hot reload, every fallback to a fresh start, and the React internals it reads |
 | `controlled-inputs.test.tsx` | Controlled `value` re-asserted after a rejected or transformed change, and a `value` React writes firing no `onChange` |
 | `error-boundary.test.tsx` | `ErrorBoundary`: `fallbackRender`, `reset`, `resetKeys`, one log per caught error |
