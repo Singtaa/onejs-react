@@ -4,7 +4,7 @@ import { hostConfig, setSyncRunner, type Container } from 'onejs-elements/host-c
 import type { RenderContainer } from './types';
 import type { OurHostConfig } from './our-host-config';
 import { releaseImageCache } from './image-cache';
-import { captureState, takeSavedRoot, readWebSnapshot, canRestore, withRestoredHooks, checkRestore, without, noteCheck, noteFallback, takeReport, type SavedRoot } from './keep-state';
+import { captureState, offerLeft, untakeLeft, readSnapshot, takeSavedRoot, readWebSnapshot, canRestore, withRestoredHooks, checkRestore, without, noteCheck, noteFallback, takeReport, type SavedRoot } from './keep-state';
 
 declare const console: { log: (...args: unknown[]) => void; error: (...args: unknown[]) => void };
 
@@ -94,9 +94,13 @@ export function capturePreviewState(): string {
   return captureState(roots.values());
 }
 
-/** Try the snapshot once. The host disposes the attempted cart on false. */
-export function restorePreviewState(snapshot: string, mount: () => void): boolean {
-  const saved = readWebSnapshot(snapshot);
+/**
+ * Try the snapshot once. The host disposes the attempted cart on false, and mounts it again
+ * with `hooks: false`: every component fresh, and what `useKept` left still handed over.
+ */
+export function restorePreviewState(snapshot: string, mount: () => void, { hooks = true }: { hooks?: boolean } = {}): boolean {
+  offerLeft(readSnapshot(snapshot));
+  const saved = hooks ? readWebSnapshot(snapshot) : [];
   if (saved.length === 0 || saved.every(root => Object.keys(root).length === 0)) {
     mount();
     return true;
@@ -155,6 +159,7 @@ function renderKeepingState(element: ReactNode, container: RenderContainer, save
     }
     if (errors.length > 0) {
       unmount(container);
+      untakeLeft();
       if (strict) return false;
       const e = errors[0];
       noteFallback(`the first render with the kept state threw (${e instanceof Error ? e.message : String(e)})`);
@@ -168,6 +173,7 @@ function renderKeepingState(element: ReactNode, container: RenderContainer, save
       return true;
     }
     unmount(container);
+    untakeLeft();
     keep = without(keep, changed);
   }
   noteFallback('the kept state did not fit the new code');

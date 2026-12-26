@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useReducer } from "react"
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useReducer } from "react"
+import { leftTaken, leftUnder, onLeave } from "./keep-state"
 
 // QuickJS environment declarations
 declare function requestAnimationFrame(callback: (time: number) => void): number;
@@ -573,4 +574,36 @@ function useEventSyncImpl<T>(
     }, deps)
 
     return value
+}
+
+/**
+ * Hands a value from the running code to the code that replaces it, so an edit while a game
+ * runs does not start it over.
+ *
+ * `leave` is called when new code is about to take over, just before the old one is torn
+ * down, and returns what to hand on: plain data, not an instance of a class. Return undefined
+ * to hand on nothing. In the new code the hook returns that value on the first render, and
+ * undefined when there is none, as at any ordinary start.
+ *
+ * Numbers, strings and plain objects in `useState` and `useRef` are kept without this. It is
+ * for the rest: an object of your own, a simulation, the clock of a run.
+ *
+ * Kept by `key` and not by place, so it survives adding a hook or moving the component. A
+ * component that first appears more than five seconds after the new code started gets nothing.
+ *
+ * @example
+ * const left = useKept("ride", () => riding ? ride.current.save() : undefined)
+ * const ride = useRef<Ride>(null!)
+ * ride.current ??= left ? Ride.from(left) : new Ride()
+ */
+export function useKept<T>(key: string, leave: () => T | undefined): T | undefined {
+    const latest = useRef(leave)
+    latest.current = leave
+    // A memo, not state: kept state would start this from what the code before last left.
+    const left = useMemo(() => leftUnder(key) as T | undefined, [key])
+    useLayoutEffect(() => {
+        leftTaken(key)
+        return onLeave(key, () => latest.current())
+    }, [key])
+    return left
 }

@@ -23,7 +23,7 @@ npm adds the peers `react` and `unity-types`. A OneJS project already has this p
 | `src/portal.tsx` | `<Portal>` and the shared overlay layer |
 | `src/error-boundary.tsx` | `ErrorBoundary`, `formatError` |
 | `src/screen.tsx` | Responsive design: ScreenProvider, useBreakpoint, useScreenSize, useResponsive, useMediaQuery |
-| `src/hooks.ts` | C# sync hooks (`useFrameSync`, `useFrameSyncWith`, `useThrottledSync`, `useEventSync`) and `toArray` |
+| `src/hooks.ts` | C# sync hooks (`useFrameSync`, `useFrameSyncWith`, `useThrottledSync`, `useEventSync`), `useKept` and `toArray` |
 | `src/vector.ts` | `Transform2D` and `useVectorContent` for `Painter2D` drawing |
 | `src/painter.ts` | Batched drawing: `Painter`, `batchedVisualContent`, `useBatchedVectorContent` |
 | `src/pass.ts` | `usePass` and `Pass`: a program drawn into a texture every frame for another program to read |
@@ -152,6 +152,20 @@ It fails towards a fresh start:
 - **If the first render with kept state throws**, or an error boundary catches during it, the root renders from scratch. Those errors are not logged; one from the fresh render is.
 
 `__onejsTakeReloadReport()` gives JSRunner one line for its `Reloaded` log, for example `kept state in 9 components; 2 started fresh (Grid: its hooks changed; Picker: its state holds a function or a C# object)`. A root first rendered after JSRunner has read the report logs its own line. `keep-state.test.tsx` pins every React internal this reads: the dispatcher and owner in React's shared internals, the slots each hook takes, and the shape of state and ref hooks. A React upgrade that moves one fails there, by name.
+
+**`useKept(key, leave)`** is for what the capture refuses: an object of the app's own, such as a running simulation. `leave` runs just before the old code is torn down and returns plain data. The new code's hook returns that data on its first render:
+
+```tsx
+const left = useKept("ride", () => riding ? ride.current.save() : undefined)
+const ride = useRef<Ride>(null!)
+ride.current ??= left ? Ride.from(left) : new Ride()
+```
+
+- The values travel in the same snapshot, under `left`, held by key rather than by place in the tree. So one is still handed over when an edit starts its component fresh, or when the first render with kept state is thrown away.
+- Each value is taken once, and only in the first five seconds after the new code starts. A screen opened later starts fresh.
+- A value that isn't data, or a `leave` that throws, is said on the console, and nothing is kept.
+- With *Keep component state on reload* off, `leave` is never called.
+- A web host that swaps code in the same context calls `capturePreviewState()` before tearing down, then `restorePreviewState(snapshot, mount)`. On false it mounts again with `{ hooks: false }`, which starts every component fresh and still hands over what `useKept` left.
 
 ### Type Hierarchy
 

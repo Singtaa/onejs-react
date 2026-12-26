@@ -50,6 +50,8 @@ export type SavedRoot = Record<string, SavedEntry>;
 export interface StateSnapshot {
     v: 1;
     roots: SavedRoot[];
+    /** What each `useKept` left, encoded, by key. Absent when none did. */
+    left?: Record<string, unknown>;
 }
 
 const VERSION = 1;
@@ -239,8 +241,80 @@ export function captureState(fiberRoots: Iterable<any>): string {
         }
         snapshot.roots.push(saved);
     }
+    const left = collectLeft();
+    if (left) snapshot.left = left;
     const json = JSON.stringify(snapshot);
-    return json.length > MAX_SNAPSHOT_CHARS ? '' : json;
+    if (json.length <= MAX_SNAPSHOT_CHARS) return json;
+    // What a cart asked for by name goes before what is kept without asking.
+    const named = left ? JSON.stringify({ v: VERSION, roots: [], left }) : '';
+    return named.length > MAX_SNAPSHOT_CHARS ? '' : named;
+}
+
+// What useKept leaves
+//
+// Beside the hooks' own values, a component can say what the new code should get from it
+// (`useKept`, hooks.ts): the way across for an object of the app's own, which `encode` refuses.
+// It is held by key, not by place in the tree, so it survives the edits that start a component
+// fresh. The value is copied as data: an object of the old code's classes never reaches the new.
+
+/** How long after new code starts a value is still handed out: a screen opened later starts fresh. */
+export const LEFT_FOR_MS = 5000;
+
+const leavers = new Map<string, () => unknown>();
+let offered: Record<string, unknown> | null = null;
+let offeredAt = 0;
+/** Keys a mounted component has: kept apart from `offered`, since a first render can be thrown away. */
+const taken = new Set<string>();
+
+/** Registers what to leave under `key` when the code is replaced. Returns the undo. */
+export function onLeave(key: string, leave: () => unknown): () => void {
+    if (leavers.has(key)) console.warn(`[OneJS React] useKept("${key}") is used twice at once: only the last one is kept.`);
+    leavers.set(key, leave);
+    return () => {
+        if (leavers.get(key) === leave) leavers.delete(key);
+    };
+}
+
+function collectLeft(): Record<string, unknown> | undefined {
+    let out: Record<string, unknown> | undefined;
+    for (const [key, leave] of leavers) {
+        let value: unknown;
+        try {
+            value = leave();
+        } catch (e) {
+            console.error(`[OneJS React] useKept("${key}") threw, so nothing is kept:`, e);
+            continue;
+        }
+        if (value === undefined) continue;
+        const data = asData(value);
+        if (data.ok) (out ??= {})[key] = data.v;
+        else console.warn(`[OneJS React] useKept("${key}") returned a value that can't be copied (a function, a C# object, or an instance of a class), so nothing is kept. Return plain data.`);
+    }
+    return out;
+}
+
+/** Hands this snapshot's left values to the code that starts now, in place of any before them. */
+export function offerLeft(snapshot: StateSnapshot | null): void {
+    offered = snapshot?.left ?? null;
+    offeredAt = Date.now();
+    taken.clear();
+}
+
+/** What the code before left under `key`, or undefined. Reading leaves it there: a first render can run twice. */
+export function leftUnder(key: string): unknown {
+    readPending();
+    if (!offered || taken.has(key) || !Object.prototype.hasOwnProperty.call(offered, key) || Date.now() - offeredAt > LEFT_FOR_MS) return undefined;
+    return decode(offered[key]);
+}
+
+/** The value under `key` has reached a mounted component: the next one to ask starts fresh. */
+export function leftTaken(key: string): void {
+    taken.add(key);
+}
+
+/** The first render was thrown away: the next one is handed the same values. */
+export function untakeLeft(): void {
+    taken.clear();
 }
 
 // Restore
@@ -249,7 +323,7 @@ export function captureState(fiberRoots: Iterable<any>): string {
 let pending: StateSnapshot | null | undefined;
 let rootsCreated = 0;
 
-function readSnapshot(raw: unknown): StateSnapshot | null {
+export function readSnapshot(raw: unknown): StateSnapshot | null {
     if (typeof raw !== 'string' || !raw) return null;
     try {
         const parsed = JSON.parse(raw);
@@ -265,13 +339,18 @@ export function readWebSnapshot(raw: string): SavedRoot[] {
     return roots.some(root => Object.values(root).some(entry => !('h' in entry))) ? [] : roots;
 }
 
+/** Reads the snapshot C# put in this context, once. */
+function readPending(): void {
+    if (pending !== undefined) return;
+    const g = globalThis as any;
+    pending = readSnapshot(g.__onejsReloadSnapshot);
+    delete g.__onejsReloadSnapshot;
+    if (pending?.left) offerLeft(pending);
+}
+
 /** This context's saved state for the next root it creates, or null. */
 export function takeSavedRoot(): SavedRoot | null {
-    const g = globalThis as any;
-    if (pending === undefined) {
-        pending = readSnapshot(g.__onejsReloadSnapshot);
-        delete g.__onejsReloadSnapshot;
-    }
+    readPending();
     const index = rootsCreated++;
     const saved = pending?.roots[index];
     return saved && Object.keys(saved).length > 0 ? saved : null;
@@ -462,6 +541,9 @@ export function takeReport(): string {
 
 /** For tests: forget this context's snapshot, as a new context would. */
 export function resetKeepState(): void {
+    leavers.clear();
+    offered = null;
+    taken.clear();
     pending = undefined;
     rootsCreated = 0;
     checks = [];

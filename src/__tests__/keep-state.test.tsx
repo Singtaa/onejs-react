@@ -8,10 +8,11 @@
  * The first group pins the React internals keep-state.ts reads, so an upgrade of React that
  * moves one fails here, by name, instead of keeping wrong state.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import React, * as R from 'react';
 import { capturePreviewState, flushSync, restorePreviewState, render, unmountAll, getRoot } from '../renderer';
-import { HOOK_SLOTS, resetKeepState } from '../keep-state';
+import { HOOK_SLOTS, LEFT_FOR_MS, resetKeepState } from '../keep-state';
+import { useKept } from '../hooks';
 import { createMockContainer, flushMicrotasks, MockVisualElement } from './mocks';
 
 const g = globalThis as any;
@@ -357,5 +358,128 @@ describe('a hot reload', () => {
         await mount(<Sub />);
         await reload(<Sub />);
         expect(cleaned).toEqual(['effect']);
+    });
+});
+
+describe('useKept: what the old code hands the new', () => {
+    class Ride {
+        constructor(public metres = 0) {}
+        save() { return { metres: this.metres }; }
+    }
+    const rides: Ride[] = [];
+
+    /** A game holding an object of its own; `more` adds a hook, as an edit might. */
+    function game(more = false, leave?: (ride: Ride) => any) {
+        return function Game() {
+            R.useState('riding');
+            const ride = R.useRef<Ride>(null!);
+            const left = useKept('ride', () => (leave ? leave(ride.current) : ride.current.save()));
+            // One game is always given the same `more`, so its hooks never change within a run.
+            // eslint-disable-next-line react-hooks/rules-of-hooks
+            if (more) R.useState(0);
+            ride.current ??= new Ride(left?.metres ?? 0);
+            rides.push(ride.current);
+            return <R.Fragment>{React.createElement('ojs-label', { text: `at ${ride.current.metres}` })}</R.Fragment>;
+        };
+    }
+    const newest = () => rides[rides.length - 1];
+
+    it('gives the new code what the old one left, on its first render', async () => {
+        const Before = game(), After = game();
+        expect(texts(await mount(<Before />))).toEqual(['at 0']);
+        newest().metres = 40;
+        const { container } = await reload(<After />);
+        expect(texts(container)).toEqual(['at 40']);
+    });
+
+    it('goes on over a second swap from where the first one got to', async () => {
+        const A = game(), B = game(), C = game();
+        await mount(<A />);
+        newest().metres = 40;
+        await reload(<B />);
+        newest().metres = 75;
+        expect(texts((await reload(<C />)).container)).toEqual(['at 75']);
+    });
+
+    it('is kept when the component gained a hook, which starts its own state fresh', async () => {
+        const Before = game(), After = game(true);
+        await mount(<Before />);
+        newest().metres = 12;
+        const { container, report } = await reload(<After />);
+        expect(texts(container)).toEqual(['at 12']);
+        expect(report).toContain('Game: its hooks changed');
+    });
+
+    it('hands on nothing for undefined, and says why for what is not data or threw', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}), error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            for (const [leave, warned, failed] of [[() => undefined, 0, 0], [(r: Ride) => r, 1, 0], [() => { throw new Error('no'); }, 0, 1]] as const) {
+                warn.mockClear(); error.mockClear();
+                const Before = game(false, leave as any), After = game();
+                await mount(<Before />);
+                newest().metres = 9;
+                expect(texts((await reload(<After />)).container)).toEqual(['at 0']);
+                expect(warn).toHaveBeenCalledTimes(warned);
+                expect(error).toHaveBeenCalledTimes(failed);
+                unmountAll();
+                resetKeepState();
+            }
+        } finally {
+            warn.mockRestore(); error.mockRestore();
+        }
+    });
+
+    it('is taken once: a component mounted again later starts fresh', async () => {
+        const Before = game(), After = game();
+        await mount(<Before />);
+        newest().metres = 40;
+        const { container } = await reload(<After />);
+        render(<After key="again" />, container as any);
+        await flushMicrotasks();
+        expect(texts(container)).toEqual(['at 0']);
+    });
+
+    it('is not handed to a component that first appears long after the new code started', async () => {
+        const Before = game(), After = game();
+        await mount(<Before />);
+        newest().metres = 40;
+        const { container } = await reload(<R.Fragment />);
+        const now = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(now + LEFT_FOR_MS + 1);
+        try {
+            render(<After />, container as any);
+            await flushMicrotasks();
+            expect(texts(container)).toEqual(['at 0']);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    it('is handed over in a web swap, also when the hooks do not fit and the cart mounts again', async () => {
+        const Before = game(), After = game(true);
+        await mount(<Before />);
+        newest().metres = 31;
+        const snapshot = capturePreviewState();
+        unmountAll();
+        const container = createMockContainer();
+        const put = () => render(<After />, container as any);
+        expect(restorePreviewState(snapshot, put)).toBe(false);
+        unmountAll();
+        expect(restorePreviewState(snapshot, put, { hooks: false })).toBe(true);
+        await flushMicrotasks();
+        expect(texts(container)).toEqual(['at 31']);
+    });
+
+    it('reaches no other cart: one started with no snapshot gets nothing', async () => {
+        const Before = game(), After = game();
+        await mount(<Before />);
+        newest().metres = 31;
+        const snapshot = capturePreviewState();
+        unmountAll();
+        const container = createMockContainer();
+        restorePreviewState(snapshot, () => {});
+        restorePreviewState('', () => render(<After />, container as any));
+        await flushMicrotasks();
+        expect(texts(container)).toEqual(['at 0']);
     });
 });

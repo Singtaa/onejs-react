@@ -93,7 +93,7 @@ export type { LentTexture } from 'onejs-elements/shader-props';
 export type { PassOptions } from './pass';
 
 // Sync Hooks & C# Interop Utilities
-export { useFrameSync, useFrameSyncWith, useThrottledSync, useEventSync, toArray } from './hooks';
+export { useFrameSync, useFrameSyncWith, useThrottledSync, useEventSync, useKept, toArray } from './hooks';
 export type { EventSource } from './hooks';
 
 // Types
