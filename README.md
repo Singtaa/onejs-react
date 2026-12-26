@@ -149,7 +149,6 @@ It fails towards a fresh start:
 
 - **A component starts fresh** when, after the render, its hook names differ from the saved ones. The root renders again without it, then with nothing kept if that still does not settle.
 - **A state hook that holds anything other than data** (a function, a C# object, a class instance) starts its whole component fresh. Data means primitives, plain objects, arrays, `undefined`, `NaN`, dates, maps and sets. A ref holding something else (usually an element) starts at its initial value, and React fills it as usual.
-- **A ref that says something was built is kept, and what was built is not.** `built.current = true` survives the reload, so the new code never builds its scene. Build in an effect that depends on the object (`[scene]`), or keep the object itself in the ref.
 - **If the first render with kept state throws**, or an error boundary catches during it, the root renders from scratch. Those errors are not logged; one from the fresh render is.
 
 `__onejsTakeReloadReport()` gives JSRunner one line for its `Reloaded` log, for example `kept state in 9 components; 2 started fresh (Grid: its hooks changed; Picker: its state holds a function or a C# object)`. A root first rendered after JSRunner has read the report logs its own line. `keep-state.test.tsx` pins every React internal this reads: the dispatcher and owner in React's shared internals, the slots each hook takes, and the shape of state and ref hooks. A React upgrade that moves one fails there, by name.
@@ -161,6 +160,21 @@ const left = useKept("ride", () => riding ? ride.current.save() : undefined)
 const ride = useRef<Ride>(null!)
 ride.current ??= left ? Ride.from(left) : new Ride()
 ```
+
+**A ref that says something was built is kept, and what was built is not.** The flag is plain data, so the new code gets it back as `true`, builds nothing and shows an empty scene:
+
+```tsx
+// Wrong: after a reload `built` is still true, and the scene is a new one.
+const built = useRef(false)
+useFrame(() => {
+    if (scene && !built.current) { build(scene); built.current = true }
+})
+
+// Right: built for each scene there is.
+useEffect(() => { if (scene) build(scene) }, [scene])
+```
+
+A frame loop that has to do the building keeps the object itself in the ref (`builtFor.current !== scene`), which a reload never hands on.
 
 - The values travel in the same snapshot, under `left`, held by key rather than by place in the tree. So one is still handed over when an edit starts its component fresh, or when the first render with kept state is thrown away.
 - Each value is taken once, and only in the first five seconds after the new code starts. A screen opened later starts fresh.
