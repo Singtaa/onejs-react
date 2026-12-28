@@ -24,7 +24,8 @@ npm adds the peers `react` and `unity-types`. A OneJS project already has this p
 | `src/error-boundary.tsx` | `ErrorBoundary`, `formatError` |
 | `src/screen.tsx` | Responsive design: ScreenProvider, useBreakpoint, useScreenSize, useResponsive, useMediaQuery |
 | `src/hooks.ts` | C# sync hooks (`useFrameSync`, `useFrameSyncWith`, `useThrottledSync`, `useEventSync`), `useKept` and `toArray` |
-| `src/vector.ts` | `Transform2D` and `useVectorContent` for `Painter2D` drawing |
+| `src/transform.ts` | `Transform2D` and `TransformedPath` |
+| `src/vector.ts` | `useVectorContent` for `Painter2D` drawing |
 | `src/painter.ts` | Batched drawing: `Painter`, `batchedVisualContent`, `useBatchedVectorContent` |
 | `src/pass.ts` | `usePass` and `Pass`: a program drawn into a texture every frame for another program to read |
 | `src/particles.ts` | 2D particle control plane: `useParticles`, `createParticles`, wire schema (`toWire`) |
@@ -226,12 +227,12 @@ Events in portaled content bubble through the overlay layer to `__root`, as DOM 
 
 - **Element types**: Use `ojs-` prefix internally (e.g., `ojs-view`, `ojs-button`) to avoid conflicts with HTML types
 - **Style shorthands**: `padding`/`margin`/`borderWidth`/`borderColor`/`borderRadius` are expanded to individual properties (UI Toolkit requirement)
-- **Style batching**: an element's parsed styles cross to C# in one `StyleBridge.ApplyStyles` call. Values cross as plain data, so building them makes no C# call: a length is `{ value, unit }` or `{ keyword }`, a colour `{ r, g, b, a }`, an enum the Unity member's name (`"FlexStart"`). Transforms and `unityMaterial` still build their C# structs
+- **Style batching**: an element's parsed styles cross to C# in one `StyleBridge.ApplyStyles` call. Values cross as plain data, so building them makes no C# call: a length is `{ value, unit }` or `{ keyword }`, a colour `{ r, g, b, a }`, an enum the Unity member's name (`"FlexStart"`). Transforms cross as plain data when `StyleBridge.TakesPlainTransforms` is true. Older runtimes need C# structs for transforms. `unityMaterial` always needs one.
 - **Style updates**: only the longhands whose value changed are sent (shorthands expanded first, a later entry winning), and removed ones are cleared
 - **className updates**: Selective add/remove of classes (not full clear + reapply)
 - **passThrough**: a View's `passThrough` adds `PASS_THROUGH_CLASS` (`oj-world`) to its classes, the marker ojplay's `overUI` walks past, so a full-screen drag or tap area keeps its handlers without making every press read as UI. It is folded into the className before the diff, so it survives className changes and goes with the prop
 - **Event handlers**: Registered via `__eventAPI` from QuickJSBootstrap.js. `change` is the exception: one reconciler-owned listener per element calls the latest `onChange` inside `flushSync` and then re-asserts a controlled `value`
-- **Events that fire**: click, pointer (down/up/move/enter/leave/cancel/capture/captureout), focus/blur/focusin/focusout, keydown/keyup, change, wheel, navigation (move/submit/cancel) and geometrychanged. The mouse, contextclick, input, drag, tooltip and transition props are typed but the runtime does not dispatch them yet
+- **Events that fire**: click, pointer (down/up/move/enter/leave/cancel/capture/captureout), focus/blur/focusin/focusout, keydown/keyup, change, wheel, navigation (move/submit/cancel), geometrychanged, mouse, input and transition events
 - **Instance structure**: `{ element, type, props, eventHandlers: Map, appliedStyle: Map, changeListener? }` (`appliedStyle` is the style as last sent, longhand to raw value)
 
 ## Build & Test
@@ -457,5 +458,5 @@ Supports objects with `.Count` (List, IList) or `.Length` (C# arrays). Returns `
 - `react-reconciler@0.31.x` (React 19 compatible)
 - `@types/react-reconciler@0.31.x`: this package ships raw TypeScript, so a consumer compiles these sources and needs the types too. 0.32 changed `HostConfig`'s arity and does not typecheck against 0.31.
 - `vitest` (dev): Test runner
-- Peer: `react@18.x || 19.x`
+- Peer: `react@^19.0.0`
 - Peer: `unity-types@6000.3.x` or newer, which declares the global `CS` namespace the exported `Vector2`, `Color` and `Angle` aliases are built from. npm installs it for you.
