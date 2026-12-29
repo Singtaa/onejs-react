@@ -34,7 +34,7 @@ import type {
 } from './types';
 
 import { TextureFXBuilder, buildTextureFX, type TextureFXBuild } from './texturefx';
-import { useRowPortals } from './rows';
+import { RowCollection } from './rows';
 import { parseColor } from 'onejs-elements/style-parser';
 import { loadImageAsset, loadImageAssetAsync, resolveAssetPath, isUrlPath } from './image-cache';
 
@@ -157,59 +157,27 @@ export const Image = forwardRef<ImageElement, ImageProps>(({ src, image, ...rest
 Image.displayName = 'Image';
 
 export const ListView = forwardRef<VisualElement, ListViewProps>((props, ref) => {
-  const { renderItem, itemsSource, ...rest } = props as ListViewRenderProps;
+  const { renderItem, ...hostProps } = props as ListViewRenderProps;
+  const { itemsSource } = hostProps;
   // `index` can outlive its item by one render: the collection view unbinds a
   // row that fell off the end of a shrunken source, and React renders the
   // removal a beat later. Render nothing rather than handing renderItem an
   // undefined item.
-  const rows = useRowPortals(
-    renderItem ? (index) => (index < itemsSource.length ? renderItem(itemsSource[index], index) : null) : undefined
-  );
+  const renderRow = renderItem
+    ? (index: number) => (index < itemsSource.length ? renderItem(itemsSource[index], index) : null)
+    : undefined;
 
-  // itemsSource is omitted from the spread cast below and passed explicitly:
-  // it is destructured out of `rest`, so a cast that still required it
-  // described a value `rest` never holds. The declaration build rejects that
-  // cast, which is how it reached PlaySite's type generation rather than any
-  // test here.
-
-  if (!renderItem) return <ojs-listview ref={ref} {...(props as ListViewImperativeProps)} />;
-
-  return (
-    <ojs-listview
-      ref={ref}
-      {...(rest as Omit<ListViewImperativeProps, 'makeItem' | 'bindItem' | 'itemsSource'>)}
-      itemsSource={itemsSource}
-      makeItem={rows.makeItem}
-      bindItem={rows.bindItem}
-      unbindItem={rows.unbindItem}
-      destroyItem={rows.destroyItem}
-    >
-      {rows.portals}
-    </ojs-listview>
-  );
+  return <RowCollection type="ojs-listview" hostRef={ref} hostProps={hostProps} renderRow={renderRow} />;
 });
 ListView.displayName = 'ListView';
 
 export const TreeView = forwardRef<VisualElement, TreeViewProps>((props, ref) => {
-  const { renderItem, ...rest } = props as TreeViewRenderProps;
+  const { renderItem, ...hostProps } = props as TreeViewRenderProps;
   // TreeView resolves a row's data from its id at bind time, so the row
   // carries its own data rather than an index into a source array.
-  const rows = useRowPortals(renderItem ? (index, data) => renderItem(data, index) : undefined);
+  const renderRow = renderItem ? (index: number, data: unknown) => renderItem(data, index) : undefined;
 
-  if (!renderItem) return <ojs-treeview ref={ref} {...(props as TreeViewImperativeProps)} />;
-
-  return (
-    <ojs-treeview
-      ref={ref}
-      {...(rest as Omit<TreeViewImperativeProps, 'makeItem' | 'bindItem'>)}
-      makeItem={rows.makeItem}
-      bindItem={rows.bindItem}
-      unbindItem={rows.unbindItem}
-      destroyItem={rows.destroyItem}
-    >
-      {rows.portals}
-    </ojs-treeview>
-  );
+  return <RowCollection type="ojs-treeview" hostRef={ref} hostProps={hostProps} renderRow={renderRow} />;
 });
 TreeView.displayName = 'TreeView';
 

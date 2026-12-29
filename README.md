@@ -271,7 +271,7 @@ Test suite uses Vitest with mocked Unity CS globals. Tests are in `src/__tests__
 | `error-boundary.test.tsx` | `ErrorBoundary`: `fallbackRender`, `reset`, `resetKeys`, one log per caught error |
 | `portal.test.tsx` | `<Portal>` overlay layer |
 | `bubbling.test.tsx` | Parent links the bootstrap bubbles along: app and portaled events reach a listener on `__root` |
-| `rows.test.tsx`, `treeview.test.tsx` | `renderItem` rows on recycled ListView/TreeView elements; `flattenTree` (fixtures mirror `TreeViewBridgeTests.cs`) |
+| `rows.test.tsx`, `treeview.test.tsx` | `renderItem` rows on recycled ListView/TreeView elements, and what one bind renders and builds; `flattenTree` (fixtures mirror `TreeViewBridgeTests.cs`) |
 | `hooks.test.tsx`, `collection-sync.test.tsx` | Sync hooks, `toArray`, syncing C# collections into components |
 | `screen.test.tsx` | Controlled and nested `ScreenProvider` |
 | `style-parser.test.ts` | Length, color and enum parsing (`parseLength`, `parseColor`, `parseStyleValue`) into the plain shapes `StyleBridge` reads; transforms have no test |

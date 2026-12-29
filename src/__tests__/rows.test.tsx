@@ -10,8 +10,8 @@
  * Two of these walk a whole sequence rather than one prop, because the bugs
  * this feature can have are sequence bugs: a row that is right when bound and
  * wrong when rebound, or a portal that outlives the element it renders into.
- * Scale is not tested here. It is measured in play mode against 10,000 items,
- * and those numbers live in the ListView docs page.
+ * What a bind costs is counted here. How long it takes is measured in play mode
+ * against 10,000 items, and those numbers live in the ListView docs page.
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -240,6 +240,117 @@ describe('ListView renderItem', () => {
     });
 });
 
+/** Counts what a bind costs: renderItem calls, row renders, and elements built in C#. */
+function counters() {
+    const UIE = (globalThis as any).CS.UnityEngine.UIElements;
+    const cost = { calls: 0, renders: 0, built: 0 };
+    for (const name of ['VisualElement', 'Label']) {
+        const Base = UIE[name];
+        UIE[name] = class extends Base {
+            constructor(...args: unknown[]) {
+                super(...args);
+                cost.built++;
+            }
+        };
+    }
+    function CountedRow({ item }: { item: string }) {
+        cost.renders++;
+        return <Row item={item} />;
+    }
+    const renderItem = (item: string) => {
+        cost.calls++;
+        return <CountedRow item={item} />;
+    };
+    /** Runs one step and returns what it cost. */
+    const during = async (step: () => void) => {
+        Object.assign(cost, { calls: 0, renders: 0, built: 0 });
+        step();
+        await flushMicrotasks();
+        return { ...cost };
+    };
+    return { renderItem, during };
+}
+
+/** Scrolls down by one row the way Unity does: the row that left the top is rebound at the bottom. */
+function scrollDownOne(list: MockListView, visible: number) {
+    const top = Math.min(...list._boundIndex.values());
+    const row = list._pool.find(el => list._boundIndex.get(el) === top)!;
+    list.unbindItem!(row, top);
+    list.bindItem!(row, top + visible);
+    list._boundIndex.set(row, top + visible);
+}
+
+describe('ListView renderItem, what a bind costs', () => {
+    async function mount(ui: React.ReactElement, visible: number) {
+        const container = createMockContainer();
+        render(ui, container as any);
+        await flushMicrotasks();
+        const list = container.children[0] as unknown as MockListView;
+        list._setVisibleRange(0, visible);
+        await flushMicrotasks();
+        return { container, list };
+    }
+
+    // With a ref, forwardRef hands the component a fresh props object on every render,
+    // so a version that told a bind from a parent's render by its props would fail here.
+    it.each([['without a ref', undefined], ['with a ref', React.createRef<any>()]])(
+        'renders only the row a scroll rebinds, and leaves the others alone (%s)', async (_name, ref) => {
+            const { renderItem, during } = counters();
+            const { list } = await mount(
+                <ListView ref={ref} itemsSource={itemsOf(1000)} fixedItemHeight={20} renderItem={renderItem} />, 12);
+            const before = new Map(list._pool.map(row => [row, row.children[0]]));
+
+            // Row is three elements, and the recycled row is rebuilt.
+            expect(await during(() => scrollDownOne(list, 12))).toEqual({ calls: 1, renders: 1, built: 3 });
+            expect(rowTexts(list)[0]).toBe('Item 12');
+            expect(list._pool.filter(row => row.children[0] === before.get(row)).length).toBe(11);
+
+            expect(await during(() => { for (let i = 0; i < 3; i++) scrollDownOne(list, 12); }))
+                .toEqual({ calls: 3, renders: 3, built: 9 });
+        });
+
+    it('renders no row when one is only released', async () => {
+        const { renderItem, during } = counters();
+        const { list } = await mount(<ListView itemsSource={itemsOf(100)} renderItem={renderItem} />, 6);
+        expect(await during(() => list._setVisibleRange(0, 5))).toEqual({ calls: 0, renders: 0, built: 0 });
+        expect(list._pool.map(row => row.childCount)).toEqual([1, 1, 1, 1, 1, 0]);
+    });
+
+    it('still renders every bound row when its parent renders, even with the same props', async () => {
+        // An app may change its items in place and render again. Neither prop is
+        // a new object then, and the rows still have to show the change.
+        const { renderItem, during } = counters();
+        const items = itemsOf(100);
+        const ui = () => <ListView itemsSource={items} renderItem={renderItem} />;
+        const { container, list } = await mount(ui(), 4);
+
+        items[2] = 'Changed';
+        expect(await during(() => render(ui(), container as any))).toEqual({ calls: 4, renders: 4, built: 0 });
+        expect(rowTexts(list)).toEqual(['Item 0', 'Item 1', 'Changed', 'Item 3']);
+    });
+
+    it('shows an item changed in place once the list rebinds it to the same row', async () => {
+        const { renderItem, during } = counters();
+        const items = itemsOf(100);
+        const { list } = await mount(<ListView itemsSource={items} renderItem={renderItem} />, 4);
+
+        items[2] = 'Changed';
+        // RefreshItem(2) in Unity: unbind, then bind to the same index.
+        const cost = await during(() => {
+            list.unbindItem!(list._pool[2], 2);
+            list.bindItem!(list._pool[2], 2);
+        });
+        expect(cost).toEqual({ calls: 1, renders: 1, built: 0 });
+        expect(rowTexts(list)[2]).toBe('Changed');
+
+        // A refresh that binds again with no unbind between shows it too.
+        items[3] = 'Changed too';
+        list.RefreshItems();
+        await flushMicrotasks();
+        expect(rowTexts(list)[3]).toBe('Changed too');
+    });
+});
+
 describe('TreeView renderItem', () => {
     it('renders rows from the data resolved at bind time, and releases them on unbind', async () => {
         const container = createMockContainer();
@@ -272,5 +383,28 @@ describe('TreeView renderItem', () => {
         tree.unbindItem!(rows[1], 1);
         await flushMicrotasks();
         expect(rows.map(r => r.childCount)).toEqual([1, 0, 1]);
+    });
+
+    it('renders only the row a bind touches', async () => {
+        const container = createMockContainer();
+        const renderItem = vi.fn((data: { name: string }) => <Label text={data.name} />);
+        render(
+            <TreeView rootItems={['a', 'b', 'c'].map((name, id) => ({ id, data: { name } }))} renderItem={renderItem} />,
+            container as any
+        );
+        await flushMicrotasks();
+        const tree = container.children[0] as unknown as MockTreeView;
+        const rows = [0, 1].map(i => {
+            const row = tree.makeItem!() as MockVisualElement;
+            tree.bindItem!(row, i);
+            return row;
+        });
+        await flushMicrotasks();
+        renderItem.mockClear();
+
+        tree.unbindItem!(rows[0], 0);
+        tree.bindItem!(rows[0], 2);
+        await flushMicrotasks();
+        expect(renderItem.mock.calls.map(([data]) => data.name)).toEqual(['c']);
     });
 });

@@ -1,4 +1,4 @@
-import { Fragment, createElement, type ReactNode, useCallback, useState } from 'react';
+import { Fragment, createElement, memo, type ReactNode, type Ref, useCallback, useState } from 'react';
 import { createPortal } from './renderer';
 import type { VisualElement } from './types';
 
@@ -17,10 +17,12 @@ declare const CS: any;
  *
  * A portal is keyed by its container's C# handle, so a recycled container keeps
  * its portal across binds and React never tears the target down. What goes
- * inside is keyed separately, by the row's index: see renderPortal.
+ * inside is keyed separately, by the row's index: see RowPortal.
  */
 
-/** One pooled row element that the collection view currently has bound. */
+type RenderRow = (index: number, data: unknown) => ReactNode;
+
+/** One pooled row element that the collection view currently has bound. Never mutated: a bind makes a new one. */
 interface BoundRow {
     element: VisualElement;
     index: number;
@@ -28,7 +30,7 @@ interface BoundRow {
     data: unknown;
 }
 
-export interface RowPortals {
+interface RowPortals {
     makeItem: () => VisualElement;
     bindItem: (element: VisualElement, index: number, data?: unknown) => void;
     unbindItem: (element: VisualElement, index: number, data?: unknown) => void;
@@ -49,7 +51,7 @@ function handleOf(element: VisualElement): number {
  * unconditionally) but no portal is produced, so the caller can forward the
  * user's own imperative callbacks instead.
  */
-export function useRowPortals(renderRow: ((index: number, data: unknown) => ReactNode) | undefined): RowPortals {
+function useRowPortals(renderRow: RenderRow | undefined): RowPortals {
     const [rows, setRows] = useState<BoundRow[]>([]);
 
     // All four callbacks are stable for the life of the component. They are
@@ -70,7 +72,7 @@ export function useRowPortals(renderRow: ((index: number, data: unknown) => Reac
             const handle = handleOf(element);
             const at = prev.findIndex(r => handleOf(r.element) === handle);
             if (at < 0) return [...prev, { element, index, data }];
-            if (prev[at].index === index && prev[at].data === data) return prev;
+            // Also when the index is the one it had: a bind says the item changed.
             const next = prev.slice();
             next[at] = { element, index, data };
             return next;
@@ -94,7 +96,7 @@ export function useRowPortals(renderRow: ((index: number, data: unknown) => Reac
     // without a preceding unbindItem when it shrinks the pool.
     const destroyItem = useCallback((element: VisualElement) => releaseRow(element), [releaseRow]);
 
-    const portals = renderRow ? rows.map(row => renderPortal(row, renderRow)) : null;
+    const portals = renderRow ? rows.map(row => createElement(RowPortal, { key: String(handleOf(row.element)), row, renderRow })) : null;
 
     return { makeItem, bindItem, unbindItem, destroyItem, portals };
 }
@@ -102,19 +104,43 @@ export function useRowPortals(renderRow: ((index: number, data: unknown) => Reac
 /**
  * One row's portal: React's contents, UI Toolkit's container.
  *
- * Two keys are at work, and they answer different questions. The portal's key
- * is the container's handle rather than the row's index, because the handle is
- * unique by construction: two pooled elements briefly holding the same index
+ * Memoised, so a bind renders the one row it touched. `row` is a new object on
+ * every bind and `renderRow` a new function on every render of the list's
+ * owner, and those are the two reasons a row has to render. Nothing here
+ * compares items: an app may change one in place and render again.
+ *
+ * Two keys are at work, and they answer different questions. This component's
+ * key is the container's handle rather than the row's index, because the handle
+ * is unique by construction: two pooled elements briefly holding the same index
  * during a refresh would be a duplicate key, and a container never collides
  * with itself. The contents are keyed by the row's index, so
  * they do NOT survive being pointed at a different row: a component with state
  * (an expanded row, an editing flag) is rebuilt rather than carrying state over
  * from the item that scrolled away.
  */
-function renderPortal(row: BoundRow, renderRow: (index: number, data: unknown) => ReactNode): ReactNode {
-    return createPortal(
-        createElement(Fragment, { key: String(row.index) }, renderRow(row.index, row.data)),
-        row.element,
-        String(handleOf(row.element))
-    );
+const RowPortal = memo(({ row, renderRow }: { row: BoundRow; renderRow: RenderRow }) =>
+    createPortal(createElement(Fragment, { key: String(row.index) }, renderRow(row.index, row.data)), row.element)
+);
+RowPortal.displayName = 'RowPortal';
+
+interface RowCollectionProps {
+    type: 'ojs-listview' | 'ojs-treeview';
+    hostRef: Ref<VisualElement>;
+    hostProps: object;
+    /** Undefined for a collection whose rows the app builds itself. */
+    renderRow: RenderRow | undefined;
+}
+
+/**
+ * The collection element, with its bound rows inside.
+ *
+ * A component of its own, below ListView and TreeView, so that the bound rows
+ * are not their state. A bind renders this component alone, with the props it
+ * already had: `renderRow` is then the same function, and only the row that
+ * changed renders. When the owner renders, `renderRow` is new and every row does.
+ */
+export function RowCollection({ type, hostRef, hostProps, renderRow }: RowCollectionProps) {
+    const { portals, ...callbacks } = useRowPortals(renderRow);
+    if (!renderRow) return createElement(type, { ...hostProps, ref: hostRef });
+    return createElement(type, { ...hostProps, ...callbacks, ref: hostRef }, portals);
 }

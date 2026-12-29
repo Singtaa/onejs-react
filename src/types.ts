@@ -272,9 +272,11 @@ export interface ListViewImperativeProps extends ListViewCommonProps {
 /**
  * JSX rows: React renders each visible row, the ListView keeps virtualizing.
  *
- * Only the rows on screen are rendered, exactly as with makeItem/bindItem, and
- * a recycled row is re-rendered in place rather than rebuilt. Hooks, context
- * and event props all work inside a row.
+ * Only the rows on screen are rendered, exactly as with makeItem/bindItem.
+ * Scrolling renders the rows it brings in and leaves the others alone. A row
+ * element that is recycled gets its contents rebuilt, so state inside a row
+ * never reaches another item. Hooks, context and event props all work inside a
+ * row.
  *
  * @example
  * <ListView
