@@ -294,6 +294,16 @@ export interface ListViewRenderProps extends ListViewCommonProps {
   // Render callback: returns the JSX for the item at `index`.
   renderItem: (item: any, index: number) => ReactNode;
 
+  /**
+   * Says that nothing inside a row holds state of its own, so a recycled row can
+   * be patched to its new item instead of rebuilt, which builds no elements.
+   *
+   * Leave it off if anything in a row does: `useState`, `useRef` or an effect
+   * that runs once, a TextField or ScrollView, or a USS transition. What it
+   * holds would show up on the next item the row is given.
+   */
+  statelessRows?: boolean;
+
   makeItem?: never;
   bindItem?: never;
   unbindItem?: never;

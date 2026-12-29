@@ -54,7 +54,7 @@ mounts the new bundle from scratch.
 | `Slider` | Slider | Numeric slider |
 | `ScrollView` | ScrollView | Scrollable container |
 | `Image` | Image | Image display |
-| `ListView` | ListView | Virtualized list (`renderItem` for JSX rows, or `makeItem`/`bindItem`) |
+| `ListView` | ListView | Virtualized list (`renderItem` for JSX rows, with `statelessRows` to patch a recycled row instead of rebuilding it, or `makeItem`/`bindItem`) |
 | `TreeView` | TreeView | Virtualized tree (nested `rootItems`, same two row APIs) |
 | `FrostedGlass` | `OneJS.GPU.FrostedGlassElement` | Blurred backdrop (`blur`, `tint`) |
 | `ShaderEffect` | `OneJS.ShaderFX.ShaderEffectElement` | Runs any shader into the element's background |

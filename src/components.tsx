@@ -157,7 +157,7 @@ export const Image = forwardRef<ImageElement, ImageProps>(({ src, image, ...rest
 Image.displayName = 'Image';
 
 export const ListView = forwardRef<VisualElement, ListViewProps>((props, ref) => {
-  const { renderItem, ...hostProps } = props as ListViewRenderProps;
+  const { renderItem, statelessRows, ...hostProps } = props as ListViewRenderProps;
   const { itemsSource } = hostProps;
   // `index` can outlive its item by one render: the collection view unbinds a
   // row that fell off the end of a shrunken source, and React renders the
@@ -167,7 +167,7 @@ export const ListView = forwardRef<VisualElement, ListViewProps>((props, ref) =>
     ? (index: number) => (index < itemsSource.length ? renderItem(itemsSource[index], index) : null)
     : undefined;
 
-  return <RowCollection type="ojs-listview" hostRef={ref} hostProps={hostProps} renderRow={renderRow} />;
+  return <RowCollection type="ojs-listview" hostRef={ref} hostProps={hostProps} renderRow={renderRow} stateless={statelessRows} />;
 });
 ListView.displayName = 'ListView';
 

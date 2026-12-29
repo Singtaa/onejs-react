@@ -351,6 +351,34 @@ describe('ListView renderItem, what a bind costs', () => {
     });
 });
 
+describe('ListView statelessRows', () => {
+    it('patches a recycled row, building nothing, and still empties a released one', async () => {
+        const { renderItem, during } = counters();
+        const container = createMockContainer();
+        render(<ListView itemsSource={itemsOf(1000)} renderItem={renderItem} statelessRows />, container as any);
+        await flushMicrotasks();
+        const list = container.children[0] as unknown as MockListView;
+        list._setVisibleRange(0, 12);
+        await flushMicrotasks();
+        const contents = list._pool.map(row => row.children[0]);
+
+        expect(await during(() => scrollDownOne(list, 12))).toEqual({ calls: 1, renders: 1, built: 0 });
+        expect(rowTexts(list)[0]).toBe('Item 12');
+        // What the promise is about: Row's state stays with the row element.
+        expect(rowMountedWith(list)[0]).toBe('Item 0');
+
+        // A jump past everything on screen patches the whole window.
+        expect(await during(() => list._setVisibleRange(400, 12))).toEqual({ calls: 12, renders: 12, built: 0 });
+        expect(rowTexts(list)).toEqual(itemsOf(412).slice(400));
+        expect(list._pool.map(row => row.children[0])).toEqual(contents);
+
+        list._setVisibleRange(400, 11);
+        await flushMicrotasks();
+        expect(list._pool[11].childCount).toBe(0);
+        expect((list as any).statelessRows).toBeUndefined();
+    });
+});
+
 describe('TreeView renderItem', () => {
     it('renders rows from the data resolved at bind time, and releases them on unbind', async () => {
         const container = createMockContainer();

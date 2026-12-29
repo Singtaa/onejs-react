@@ -51,7 +51,7 @@ function handleOf(element: VisualElement): number {
  * unconditionally) but no portal is produced, so the caller can forward the
  * user's own imperative callbacks instead.
  */
-function useRowPortals(renderRow: RenderRow | undefined): RowPortals {
+function useRowPortals(renderRow: RenderRow | undefined, stateless: boolean): RowPortals {
     const [rows, setRows] = useState<BoundRow[]>([]);
 
     // All four callbacks are stable for the life of the component. They are
@@ -96,7 +96,9 @@ function useRowPortals(renderRow: RenderRow | undefined): RowPortals {
     // without a preceding unbindItem when it shrinks the pool.
     const destroyItem = useCallback((element: VisualElement) => releaseRow(element), [releaseRow]);
 
-    const portals = renderRow ? rows.map(row => createElement(RowPortal, { key: String(handleOf(row.element)), row, renderRow })) : null;
+    const portals = renderRow
+        ? rows.map(row => createElement(RowPortal, { key: String(handleOf(row.element)), row, renderRow, stateless }))
+        : null;
 
     return { makeItem, bindItem, unbindItem, destroyItem, portals };
 }
@@ -116,11 +118,14 @@ function useRowPortals(renderRow: RenderRow | undefined): RowPortals {
  * with itself. The contents are keyed by the row's index, so
  * they do NOT survive being pointed at a different row: a component with state
  * (an expanded row, an editing flag) is rebuilt rather than carrying state over
- * from the item that scrolled away.
+ * from the item that scrolled away. `stateless` is the app's word that there is
+ * no such state (ListView's `statelessRows`): one key for every item, so React
+ * patches the contents across.
  */
-const RowPortal = memo(({ row, renderRow }: { row: BoundRow; renderRow: RenderRow }) =>
-    createPortal(createElement(Fragment, { key: String(row.index) }, renderRow(row.index, row.data)), row.element)
-);
+const RowPortal = memo(({ row, renderRow, stateless }: { row: BoundRow; renderRow: RenderRow; stateless: boolean }) => {
+    const key = stateless ? 'row' : String(row.index);
+    return createPortal(createElement(Fragment, { key }, renderRow(row.index, row.data)), row.element);
+});
 RowPortal.displayName = 'RowPortal';
 
 interface RowCollectionProps {
@@ -129,6 +134,7 @@ interface RowCollectionProps {
     hostProps: object;
     /** Undefined for a collection whose rows the app builds itself. */
     renderRow: RenderRow | undefined;
+    stateless?: boolean;
 }
 
 /**
@@ -139,8 +145,8 @@ interface RowCollectionProps {
  * already had: `renderRow` is then the same function, and only the row that
  * changed renders. When the owner renders, `renderRow` is new and every row does.
  */
-export function RowCollection({ type, hostRef, hostProps, renderRow }: RowCollectionProps) {
-    const { portals, ...callbacks } = useRowPortals(renderRow);
+export function RowCollection({ type, hostRef, hostProps, renderRow, stateless = false }: RowCollectionProps) {
+    const { portals, ...callbacks } = useRowPortals(renderRow, stateless);
     if (!renderRow) return createElement(type, { ...hostProps, ref: hostRef });
     return createElement(type, { ...hostProps, ...callbacks, ref: hostRef }, portals);
 }
