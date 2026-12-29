@@ -52,7 +52,7 @@ mounts the new bundle from scratch.
 | `TextField` | TextField | Text input |
 | `Toggle` | Toggle | Checkbox/toggle |
 | `Slider` | Slider | Numeric slider |
-| `ScrollView` | ScrollView | Scrollable container |
+| `ScrollView` | ScrollView | Scrollable container; leave `mouseWheelScrollSize` unset and it scrolls as a browser does |
 | `Image` | Image | Image display |
 | `ListView` | ListView | Virtualized list (`renderItem` for JSX rows, or `makeItem`/`bindItem`) |
 | `TreeView` | TreeView | Virtualized tree (nested `rootItems`, same two row APIs) |

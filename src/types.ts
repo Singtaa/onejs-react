@@ -171,6 +171,11 @@ export interface ScrollViewProps extends BaseProps {
   elasticity?: number;
   elasticAnimationIntervalMs?: number;
   scrollDecelerationRate?: number;
+  /**
+   * UI Toolkit's wheel step, in panel units for a third of a notch. Best left unset: after OneJS 3.9.25 the view
+   * then scrolls as a browser does, by trackpad and by wheel. Any value but UI Toolkit's own 18 brings back its
+   * fixed step, which is a different distance on each platform.
+   */
   mouseWheelScrollSize?: number;
   horizontalPageSize?: number;
   verticalPageSize?: number;
